@@ -43,4 +43,4 @@ Write the artifact bytes beneath a dedicated output directory. Call `artifacts.c
 
 ## License
 
-Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache License, Version 2.0. See [LICENSE](https://github.com/NDDev-Technocracy-OpenNetwork/oxicontract/blob/dev/crates/oxii18n/LICENSE) and [NOTICE](https://github.com/NDDev-Technocracy-OpenNetwork/oxicontract/blob/dev/crates/oxii18n/NOTICE).
