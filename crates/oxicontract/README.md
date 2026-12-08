@@ -80,5 +80,5 @@ assert_eq!(schema.as_value()["properties"]["schema_version"]["minimum"], 1);
 
 ## License
 
-Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-When redistributing or building upon this work, please credit NDDev and link back to https://github.com/NDDev-Technocracy-OpenNetwork/oxicontract.
+Apache License, Version 2.0. See [LICENSE](https://github.com/NDDev-Technocracy-OpenNetwork/oxicontract/blob/main/LICENSE) and [NOTICE](https://github.com/NDDev-Technocracy-OpenNetwork/oxicontract/blob/main/NOTICE).
+When redistributing or building upon this work, please credit NDDev and link back to <https://github.com/NDDev-Technocracy-OpenNetwork/oxicontract>.
