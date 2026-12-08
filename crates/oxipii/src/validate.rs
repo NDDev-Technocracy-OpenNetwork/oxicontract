@@ -5,7 +5,7 @@ use crate::{
     Store, StoreKind, TelemetryAction,
     error::invalid,
     predicate::{self, Predicate, identifier, table_name},
-    redaction::{CompiledRedactor, KeyRules, Pattern, compile_patterns},
+    redaction::{CompiledRedactor, IdentifierPatterns, KeyRules, Pattern, compile_patterns},
 };
 
 /// A checked contract. Artifact generation preserves its authored field order.
@@ -15,6 +15,7 @@ pub struct ValidatedContract<'a> {
     pub(crate) fields: Vec<Field<'a>>,
     pub(crate) keys: KeyRules,
     patterns: Vec<Pattern>,
+    identifier_patterns: IdentifierPatterns,
 }
 
 impl ValidatedContract<'_> {
@@ -24,7 +25,7 @@ impl ValidatedContract<'_> {
         CompiledRedactor::new(
             self.keys.clone(),
             self.patterns.clone(),
-            self.source.telemetry_boundary.identifier_heuristic,
+            self.identifier_patterns,
         )
     }
 }
@@ -81,6 +82,8 @@ pub(crate) fn validate(source: &PersonalDataContract) -> Result<ValidatedContrac
 
     let keys = KeyRules::from_boundary(&source.telemetry_boundary)?;
     let patterns = compile_patterns(&source.telemetry_boundary.value_families)?;
+    let identifier_patterns =
+        IdentifierPatterns::compile(source.telemetry_boundary.identifier_heuristic)?;
     let mut ids = BTreeSet::new();
     let mut fields = Vec::with_capacity(source.fields.len());
     for field in &source.fields {
@@ -102,6 +105,7 @@ pub(crate) fn validate(source: &PersonalDataContract) -> Result<ValidatedContrac
         fields,
         keys,
         patterns,
+        identifier_patterns,
     })
 }
 
@@ -676,12 +680,21 @@ fn verify_order(graph: &Edges, fields: &[Field<'_>]) -> Result<(), Error> {
             }
             seen.insert(node, path.len());
             path.push(node);
-            node = incoming[node]
+            let Some(previous) = incoming[node]
                 .iter()
                 .copied()
                 .find(|&index| indegree[index] != 0)
-                .expect("Kahn's remainder has an incoming edge from the remainder");
+            else {
+                break;
+            };
+            node = previous;
         }
+        return Err(Error::Cycle {
+            fields: path
+                .into_iter()
+                .map(|index| fields[index].source.id.clone())
+                .collect(),
+        });
     }
     for (before, edges) in graph.iter().enumerate() {
         if let Some((&after, &constraint)) = edges.range(..before).next() {

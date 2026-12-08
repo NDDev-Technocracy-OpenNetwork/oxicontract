@@ -247,8 +247,8 @@ impl ValidatedContract<'_> {
             }
             for &name in field.predicates.keys() {
                 subjects
-                    .get_mut(name)
-                    .expect("subject kind was validated")
+                    .entry(name.to_owned())
+                    .or_default()
                     .push(entry(Some(name)));
             }
         }

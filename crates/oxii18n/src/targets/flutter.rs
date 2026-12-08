@@ -42,14 +42,10 @@ impl ValidatedCatalog<'_> {
                     {
                         output = translation.source.to_owned();
                         for value in placeholders.values_mut() {
-                            value
-                                .as_object_mut()
-                                .expect("placeholder metadata is an object")
-                                .remove("format");
-                            value
-                                .as_object_mut()
-                                .expect("placeholder metadata is an object")
-                                .remove("optionalParameters");
+                            if let Some(metadata) = value.as_object_mut() {
+                                metadata.remove("format");
+                                metadata.remove("optionalParameters");
+                            }
                         }
                     } else {
                         // Flutter accepts markup as literal text and has no rich-text callbacks.
@@ -144,8 +140,12 @@ fn render(
                     }
                 }
             }
-            Node::Pound(_) => write!(output, "{{{}}}", plural?).unwrap(),
-            Node::Argument(node) => write!(output, "{{{}}}", node.value).unwrap(),
+            Node::Pound(_) => {
+                let _ = write!(output, "{{{}}}", plural?);
+            }
+            Node::Argument(node) => {
+                let _ = write!(output, "{{{}}}", node.value);
+            }
             Node::Number(node) => {
                 let metadata = match node
                     .style
@@ -169,7 +169,7 @@ fn render(
                     return None;
                 }
                 *existing = metadata;
-                write!(output, "{{{}}}", node.value).unwrap();
+                let _ = write!(output, "{{{}}}", node.value);
             }
             Node::Date(node) => {
                 let style = node
@@ -186,7 +186,7 @@ fn render(
                     Some("full") => "yMMMMEEEEd",
                     _ => return None,
                 };
-                write!(output, "{{{}, date, ::{format}}}", node.value).unwrap();
+                let _ = write!(output, "{{{}, date, ::{format}}}", node.value);
             }
             Node::Time(node) => {
                 let style = node
@@ -202,10 +202,10 @@ fn render(
                     Some("long" | "full") => "jmsz",
                     _ => return None,
                 };
-                write!(output, "{{{}, time, ::{format}}}", node.value).unwrap();
+                let _ = write!(output, "{{{}, time, ::{format}}}", node.value);
             }
             Node::Select(node) => {
-                write!(output, "{{{}, select,", node.value).unwrap();
+                let _ = write!(output, "{{{}, select,", node.value);
                 for (name, option) in node.options.iter().filter(|(name, _)| *name != "other") {
                     if !name
                         .bytes()
@@ -213,7 +213,7 @@ fn render(
                     {
                         return None;
                     }
-                    write!(output, " {name} {{").unwrap();
+                    let _ = write!(output, " {name} {{");
                     render(output, &option.value, None, placeholders)?;
                     output.push('}');
                 }
@@ -230,22 +230,22 @@ fn render(
                 if node.plural_type != PluralType::Cardinal || node.offset != 0 {
                     return None;
                 }
-                write!(output, "{{{}, plural,", node.value).unwrap();
+                let _ = write!(output, "{{{}, plural,", node.value);
                 for (rule, option) in &node.options {
                     let rule = rule.as_str();
                     if rule.starts_with('=') && !matches!(rule, "=0" | "=1" | "=2") {
                         return None;
                     }
-                    write!(output, " {rule} {{").unwrap();
+                    let _ = write!(output, " {rule} {{");
                     render(output, &option.value, Some(&node.value), placeholders)?;
                     output.push('}');
                 }
                 output.push('}');
             }
             Node::Tag(node) => {
-                write!(output, "<{}>", node.value).unwrap();
+                let _ = write!(output, "<{}>", node.value);
                 render(output, &node.children, plural, placeholders)?;
-                write!(output, "</{}>", node.value).unwrap();
+                let _ = write!(output, "</{}>", node.value);
             }
         }
     }
