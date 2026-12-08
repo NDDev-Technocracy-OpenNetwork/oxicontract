@@ -1,0 +1,32 @@
+[package]
+name = "oxii18n"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Compile one TOML ICU MessageFormat catalog into typed Rust, TypeScript and Flutter ARB artifacts. Built by NDDev (https://nddev.ai)."
+readme = "README.md"
+keywords = ["i18n", "icu", "l10n", "typescript", "flutter"]
+categories = ["internationalization", "localization", "compilers"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+formatjs_icu_messageformat.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+
+[dev-dependencies]
+jsonschema.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
