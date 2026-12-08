@@ -36,7 +36,20 @@ fn run(command: &mut Command) {
 fn generated_rust_compiles_with_clippy_and_formats_messages() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    write_artifacts(root);
+    let mut catalog = MessageCatalog::from_toml(include_str!("fixtures/catalog.toml")).unwrap();
+    for locale in ["en-1901", "en-n1901", "x-demo"] {
+        catalog.locales.push(locale.to_owned());
+        for message in &mut catalog.messages {
+            message
+                .translations
+                .insert(locale.to_owned(), message.translations["en"].clone());
+        }
+    }
+    let module = catalog
+        .validate(ValidatorOptions::default())
+        .unwrap()
+        .emit_rust_module();
+    fs::write(root.join("messages.rs"), module).unwrap();
     fs::write(
         root.join("main.rs"),
         r#"
@@ -51,6 +64,8 @@ use messages::{
 
 fn main() {
     assert_eq!(Locale::DEFAULT, Locale::TagEn);
+    assert_eq!(Locale::TagEnNumbered1901.tag(), "en-1901");
+    assert_eq!(Locale::TagEnN1901.tag(), "en-n1901");
     assert_eq!(template(Locale::TagEn, MessageKey::KeyCommonSave), "Save '{draft}'");
     assert_eq!(format_common_save(Locale::TagEn), "Save {draft}");
     let rendered = format_cart_summary(Locale::TagEn, KeyCartSummaryParams {
@@ -61,7 +76,7 @@ fn main() {
         arg_clock: DateTimeValue::from_unix_millis(0),
     }).unwrap();
     assert!(rendered.starts_with("3 items: 11,"), "{rendered}");
-    let rendered = format_cart_notice(Locale::TagEn, KeyCartNoticeParams {
+    let rendered = format_cart_notice(Locale::TagXDemo, KeyCartNoticeParams {
         arg_customer: "Ada",
         arg_strong: Arc::new(Ok),
     }).unwrap();

@@ -34,7 +34,7 @@ Use `MessageCatalog::json_schema()` to inspect the input shape. Validation also 
 
 ## Generated files
 
-- `messages.rs` exposes `Locale`, `MessageKey`, raw ICU lookup, and per-key formatting functions. Parameterized messages use named Rust parameter structs and require the `formatjs_icu_messageformat` crate. Literal messages return a static string.
+- `messages.rs` exposes `Locale`, `MessageKey`, raw ICU lookup, and per-key formatting functions. Parameterized messages use named Rust parameter structs and require the `formatjs_icu_messageformat` crate. Literal messages return a static string. For tags that ICU cannot parse, parameter formatting uses the default locale's rules and keeps the selected translation.
 - `i18next/messages_<tag>.json` contains flat ICU resources. Use `i18next-icu` and set `keySeparator: false`. `i18next/messages.d.ts` declares the locale and key unions, message parameters, and resource types.
 - `flutter/app_<locale>.arb` contains Dart names, descriptions, and typed placeholders. In `l10n.yaml`, enable `use-escaping: true` and point `template-arb-file` to the default locale's ARB. Flutter's `gen-l10n` works with the locale and ICU subset supported by its SDK. Declare a base locale such as `zh` for each language that has Flutter script or region variants. The emitter adapts language, script, and region tags, cardinal plurals, selects, and common number and date formats. Rich tags become literal markup. ARB preserves source ICU when Flutter has no corresponding syntax, for example ordinal plurals, plural offsets, and unsupported formatting styles. Those messages require an ICU runtime with the corresponding feature.
 - `surfaces/<name>/` contains the projected i18next JSON, declarations, and Flutter ARB files.

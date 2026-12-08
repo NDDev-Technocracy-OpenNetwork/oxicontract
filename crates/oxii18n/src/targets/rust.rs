@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use formatjs_icu_messageformat::MessageFormatElement;
+use formatjs_icu_messageformat::{Locale as IcuLocale, MessageFormatElement};
 
 use crate::{PlaceholderKind, ValidatedCatalog, names::title_case, validate::CheckedMessage};
 
@@ -45,7 +45,9 @@ impl ValidatedCatalog<'_> {
             )
             .unwrap();
         }
-        output.push_str("        }\n    }\n}\n\n");
+        output.push_str("        }\n    }\n");
+        let format_locale = write_icu_locale(&mut output, self);
+        output.push_str("}\n\n");
 
         output.push_str("/// A message declared in the catalog.\n");
         output.push_str(
@@ -86,10 +88,46 @@ impl ValidatedCatalog<'_> {
         }
 
         for (key, message) in &self.messages {
-            write_formatter(&mut output, key, message);
+            write_formatter(&mut output, key, message, format_locale);
         }
         output
     }
+}
+
+fn write_icu_locale(output: &mut String, catalog: &ValidatedCatalog<'_>) -> &'static str {
+    if catalog
+        .messages
+        .values()
+        .all(|message| message.placeholders.is_empty())
+    {
+        return "tag";
+    }
+
+    let unsupported: Vec<_> = catalog
+        .locales
+        .iter()
+        .filter(|(_, tag)| tag.parse::<IcuLocale>().is_err())
+        .map(|(folded, _)| locale_variant(folded))
+        .collect();
+    if unsupported.is_empty() {
+        return "tag";
+    }
+
+    let fallback = catalog.locales[&catalog.default_locale];
+    let fallback = if fallback.parse::<IcuLocale>().is_ok() {
+        fallback
+    } else {
+        "und"
+    };
+    output.push_str("\n    fn icu_tag(self) -> &'static str {\n        match self {\n");
+    for variant in &unsupported {
+        writeln!(output, "            Self::{variant} => {fallback:?},").unwrap();
+    }
+    if unsupported.len() < catalog.locales.len() {
+        output.push_str("            _ => self.tag(),\n");
+    }
+    output.push_str("        }\n    }\n");
+    "icu_tag"
 }
 
 fn locale_variant(folded: &str) -> String {
@@ -99,7 +137,8 @@ fn locale_variant(folded: &str) -> String {
             .split('-')
             .map(|part| {
                 if part.as_bytes()[0].is_ascii_digit() {
-                    format!("N{part}")
+                    // A subtag can have at most eight characters.
+                    format!("Numbered{part}")
                 } else {
                     title_case(part)
                 }
@@ -140,7 +179,12 @@ fn rust_value(kind: PlaceholderKind) -> (&'static str, &'static str) {
     }
 }
 
-fn write_formatter(output: &mut String, key: &str, message: &CheckedMessage<'_>) {
+fn write_formatter(
+    output: &mut String,
+    key: &str,
+    message: &CheckedMessage<'_>,
+    format_locale: &str,
+) {
     let suffix = rust_suffix(&message.arb_key);
     if message.placeholders.is_empty() {
         writeln!(
@@ -215,5 +259,9 @@ fn write_formatter(output: &mut String, key: &str, message: &CheckedMessage<'_>)
         "    IcuMessageFormat::try_new(template(locale, MessageKey::{variant}))?"
     )
     .unwrap();
-    output.push_str("        .format_to_string(locale.tag(), &values)\n}\n");
+    writeln!(
+        output,
+        "        .format_to_string(locale.{format_locale}(), &values)\n}}"
+    )
+    .unwrap();
 }
