@@ -16,34 +16,30 @@ impl ValidatedCatalog<'_> {
         output.push_str("/// A locale declared in the catalog.\n");
         output.push_str("#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]\npub enum Locale {\n");
         for (folded, locale) in &self.locales {
-            writeln!(
+            let _ = writeln!(
                 output,
                 "    /// Locale {locale}.\n    {},",
                 locale_variant(folded)
-            )
-            .unwrap();
+            );
         }
         output.push_str("}\n\nimpl Locale {\n");
-        writeln!(
+        let _ = writeln!(
             output,
             "    /// The default locale declared in the catalog."
-        )
-        .unwrap();
-        writeln!(
+        );
+        let _ = writeln!(
             output,
             "    pub const DEFAULT: Self = Self::{};\n",
             locale_variant(&self.default_locale)
-        )
-        .unwrap();
+        );
         output.push_str("    /// The original language tag.\n    #[must_use]\n");
         output.push_str("    pub const fn tag(self) -> &'static str {\n        match self {\n");
         for (folded, locale) in &self.locales {
-            writeln!(
+            let _ = writeln!(
                 output,
                 "            Self::{} => {locale:?},",
                 locale_variant(folded)
-            )
-            .unwrap();
+            );
         }
         output.push_str("        }\n    }\n");
         let format_locale = write_icu_locale(&mut output, self);
@@ -54,12 +50,11 @@ impl ValidatedCatalog<'_> {
             "#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]\npub enum MessageKey {\n",
         );
         for (key, message) in &self.messages {
-            writeln!(
+            let _ = writeln!(
                 output,
                 "    /// Catalog key `{key}`.\n    {},",
                 key_variant(message)
-            )
-            .unwrap();
+            );
         }
         output.push_str("}\n\n");
 
@@ -78,9 +73,12 @@ impl ValidatedCatalog<'_> {
                     let line =
                         format!("        (Locale::{locale}, MessageKey::{variant}) => {source:?},");
                     if line.chars().count() <= 100 {
-                        writeln!(output, "{line}").unwrap();
+                        let _ = writeln!(output, "{line}");
                     } else {
-                        writeln!(output, "        (Locale::{locale}, MessageKey::{variant}) => {{\n            {source:?}\n        }}").unwrap();
+                        let _ = writeln!(
+                            output,
+                            "        (Locale::{locale}, MessageKey::{variant}) => {{\n            {source:?}\n        }}"
+                        );
                     }
                 }
             }
@@ -121,7 +119,7 @@ fn write_icu_locale(output: &mut String, catalog: &ValidatedCatalog<'_>) -> &'st
     };
     output.push_str("\n    fn icu_tag(self) -> &'static str {\n        match self {\n");
     for variant in &unsupported {
-        writeln!(output, "            Self::{variant} => {fallback:?},").unwrap();
+        let _ = writeln!(output, "            Self::{variant} => {fallback:?},");
     }
     if unsupported.len() < catalog.locales.len() {
         output.push_str("            _ => self.tag(),\n");
@@ -187,10 +185,10 @@ fn write_formatter(
 ) {
     let suffix = rust_suffix(&message.arb_key);
     if message.placeholders.is_empty() {
-        writeln!(
+        let _ = writeln!(
             output,
             "\n/// Formats `{key}` without allocating.\n#[must_use]\npub const fn format_{suffix}(locale: Locale) -> &'static str {{"
-        ).unwrap();
+        );
         output.push_str("    match locale {\n");
         for (folded, translation) in &message.translations {
             let text: String = translation
@@ -205,12 +203,11 @@ fn write_formatter(
                     }
                 })
                 .collect();
-            writeln!(
+            let _ = writeln!(
                 output,
                 "        Locale::{} => {text:?},",
                 locale_variant(folded)
-            )
-            .unwrap();
+            );
         }
         output.push_str("    }\n}\n");
         return;
@@ -223,24 +220,29 @@ fn write_formatter(
         .any(|kind| matches!(kind, PlaceholderKind::Argument | PlaceholderKind::Select));
     let (definition_lifetime, argument_lifetime) =
         if borrows { ("<'a>", "<'_>") } else { ("", "") };
-    writeln!(output, "\n/// Parameters for `{key}`.\n#[allow(non_snake_case)]\npub struct {params}{definition_lifetime} {{").unwrap();
+    let _ = writeln!(
+        output,
+        "\n/// Parameters for `{key}`.\n#[allow(non_snake_case)]\npub struct {params}{definition_lifetime} {{"
+    );
     for (name, kind) in &message.placeholders {
         let (ty, _) = rust_value(*kind);
-        writeln!(
+        let _ = writeln!(
             output,
             "    /// Value for ICU placeholder `{name}`.\n    pub {}: {ty},",
             parameter_identifier(name)
-        )
-        .unwrap();
+        );
     }
 
     let variant = key_variant(message);
     output.push_str("}\n\n");
-    writeln!(output, "/// Formats `{key}` with the selected locale.\n///\n/// # Errors\n///\n/// Returns a formatting error for invalid values or locale data.").unwrap();
-    writeln!(
+    let _ = writeln!(
+        output,
+        "/// Formats `{key}` with the selected locale.\n///\n/// # Errors\n///\n/// Returns a formatting error for invalid values or locale data."
+    );
+    let _ = writeln!(
         output,
         "pub fn format_{suffix}(\n    locale: Locale,\n    params: {params}{argument_lifetime},\n) -> formatjs_icu_messageformat::Result<String> {{"
-    ).unwrap();
+    );
     output.push_str("    use formatjs_icu_messageformat::{IcuMessageFormat, Value, Values};\n\n");
     output.push_str("    let values: Values = Values::from([\n");
     for (name, kind) in &message.placeholders {
@@ -248,20 +250,21 @@ fn write_formatter(
         let parameter = parameter_identifier(name);
         let line = format!("        ({name:?}.to_owned(), Value::{value}(params.{parameter})),");
         if line.chars().count() <= 100 {
-            writeln!(output, "{line}").unwrap();
+            let _ = writeln!(output, "{line}");
         } else {
-            writeln!(output, "        (\n            {name:?}.to_owned(),\n            Value::{value}(params.{parameter}),\n        ),").unwrap();
+            let _ = writeln!(
+                output,
+                "        (\n            {name:?}.to_owned(),\n            Value::{value}(params.{parameter}),\n        ),"
+            );
         }
     }
     output.push_str("    ]);\n");
-    writeln!(
+    let _ = writeln!(
         output,
         "    IcuMessageFormat::try_new(template(locale, MessageKey::{variant}))?"
-    )
-    .unwrap();
-    writeln!(
+    );
+    let _ = writeln!(
         output,
         "        .format_to_string(locale.{format_locale}(), &values)\n}}"
-    )
-    .unwrap();
+    );
 }

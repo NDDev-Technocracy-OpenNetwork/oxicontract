@@ -135,15 +135,46 @@ pub(crate) fn compile_patterns(families: &[ValueFamily]) -> Result<Vec<Pattern>,
 pub struct CompiledRedactor {
     keys: KeyRules,
     patterns: Vec<Pattern>,
-    heuristic: IdentifierHeuristic,
+    identifier_patterns: IdentifierPatterns,
 }
 
-static EMAIL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,63}\b")
-        .expect("email expression is valid")
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct IdentifierPatterns {
+    email: Option<&'static Regex>,
+    phone: Option<&'static Regex>,
+}
+
+static EMAIL: LazyLock<Result<Regex, regex::Error>> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)\b[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,63}\b",
+    )
 });
-static PHONE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\+[1-9][0-9]{7,14}\b").expect("phone expression is valid"));
+static PHONE: LazyLock<Result<Regex, regex::Error>> =
+    LazyLock::new(|| Regex::new(r"\+[1-9][0-9]{7,14}\b"));
+
+impl IdentifierPatterns {
+    pub(crate) fn compile(heuristic: IdentifierHeuristic) -> Result<Self, Error> {
+        fn enabled_pattern(
+            enabled: bool,
+            family: &str,
+            pattern: &'static LazyLock<Result<Regex, regex::Error>>,
+        ) -> Result<Option<&'static Regex>, Error> {
+            enabled
+                .then(|| {
+                    pattern.as_ref().map_err(|source| Error::Regex {
+                        family: family.to_owned(),
+                        source: source.clone(),
+                    })
+                })
+                .transpose()
+        }
+
+        Ok(Self {
+            email: enabled_pattern(heuristic.email, "email heuristic", &EMAIL)?,
+            phone: enabled_pattern(heuristic.e164_phone, "E.164 phone heuristic", &PHONE)?,
+        })
+    }
+}
 
 impl CompiledRedactor {
     /// Builds a redactor from a validated personal-data contract.
@@ -171,19 +202,19 @@ impl CompiledRedactor {
                 &rules.allowed_key_overrides,
             )?,
             compile_patterns(&rules.value_families)?,
-            rules.identifier_heuristic,
+            IdentifierPatterns::compile(rules.identifier_heuristic)?,
         ))
     }
 
     pub(crate) fn new(
         keys: KeyRules,
         patterns: Vec<Pattern>,
-        heuristic: IdentifierHeuristic,
+        identifier_patterns: IdentifierPatterns,
     ) -> Self {
         Self {
             keys,
             patterns,
-            heuristic,
+            identifier_patterns,
         }
     }
 
@@ -216,9 +247,11 @@ impl CompiledRedactor {
     /// UUIDs, and request IDs are outside these heuristics.
     #[must_use]
     pub fn contains_personal_identifier(&self, text: &str) -> bool {
-        (self.heuristic.email && EMAIL.is_match(text))
-            || (self.heuristic.e164_phone
-                && PHONE.find_iter(text).any(|phone| {
+        self.identifier_patterns
+            .email
+            .is_some_and(|pattern| pattern.is_match(text))
+            || self.identifier_patterns.phone.is_some_and(|pattern| {
+                pattern.find_iter(text).any(|phone| {
                     !text[..phone.start()]
                         .chars()
                         .next_back()
@@ -226,7 +259,8 @@ impl CompiledRedactor {
                         && !text.as_bytes()[phone.end()..]
                             .get(0..2)
                             .is_some_and(|suffix| suffix[0] == b'-' && suffix[1].is_ascii_digit())
-                }))
+                })
+            })
     }
 
     /// Redacts forbidden object values and scrubs strings in objects and arrays.
@@ -252,5 +286,26 @@ impl CompiledRedactor {
             Value::String(text) => Value::String(self.scrub_text(text)),
             value => value.clone(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builtin_identifier_patterns_detect_email_and_e164() -> Result<(), Error> {
+        let redactor = CompiledRedactor::new(
+            KeyRules::new(&[], &[], &[])?,
+            Vec::new(),
+            IdentifierPatterns::compile(IdentifierHeuristic {
+                email: true,
+                e164_phone: true,
+            })?,
+        );
+
+        assert!(redactor.contains_personal_identifier("mail: reader@example.org"));
+        assert!(redactor.contains_personal_identifier("phone: +12025550123"));
+        Ok(())
     }
 }

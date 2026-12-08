@@ -52,19 +52,19 @@ fn declarations<'a>(
     locales: impl Iterator<Item = &'a str>,
     messages: &BTreeMap<&str, &CheckedMessage<'_>>,
 ) -> String {
+    // Validated locales, keys, and placeholder names need no string escaping.
     let mut output = String::from("// Generated from the message catalog.\n");
     write_union(&mut output, "Locale", locales);
     write_union(&mut output, "MessageKey", messages.keys().copied());
     output.push_str("\nexport interface MessageParams {\n");
     for (&key, message) in messages {
-        let key = quoted(key);
         if message.placeholders.is_empty() {
-            writeln!(output, "  readonly {key}: Record<string, never>;").unwrap();
+            let _ = writeln!(output, "  readonly \"{key}\": Record<string, never>;");
             continue;
         }
-        writeln!(output, "  readonly {key}: {{").unwrap();
+        let _ = writeln!(output, "  readonly \"{key}\": {{");
         for (name, kind) in &message.placeholders {
-            writeln!(output, "    readonly {}: {};", quoted(name), ts_type(*kind)).unwrap();
+            let _ = writeln!(output, "    readonly \"{name}\": {};", ts_type(*kind));
         }
         output.push_str("  };\n");
     }
@@ -78,18 +78,14 @@ fn declarations<'a>(
 fn write_union<'a>(output: &mut String, name: &str, values: impl Iterator<Item = &'a str>) {
     let mut values = values.peekable();
     if values.peek().is_none() {
-        writeln!(output, "export type {name} = never;").unwrap();
+        let _ = writeln!(output, "export type {name} = never;");
         return;
     }
-    writeln!(output, "export type {name} =").unwrap();
+    let _ = writeln!(output, "export type {name} =");
     while let Some(value) = values.next() {
         let suffix = if values.peek().is_none() { ";" } else { "" };
-        writeln!(output, "  | {}{suffix}", quoted(value)).unwrap();
+        let _ = writeln!(output, "  | \"{value}\"{suffix}");
     }
-}
-
-fn quoted(value: &str) -> String {
-    serde_json::to_string(value).expect("a string can always be encoded as JSON")
 }
 
 fn ts_type(kind: PlaceholderKind) -> &'static str {
