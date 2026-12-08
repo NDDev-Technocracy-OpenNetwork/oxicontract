@@ -69,11 +69,13 @@ fn checks_missing_stale_and_unexpected_files() {
     fs::write(output.join("messages.rs"), "stale").unwrap();
     fs::write(output.join("extra.txt"), "unexpected").unwrap();
     fs::remove_file(root.join("generated/pii/erasure-plan.json")).unwrap();
+    fs::remove_file(output.join("flutter/app_en.arb")).unwrap();
     let result = run(root, &["check"]);
     let diagnostics = String::from_utf8_lossy(&result.stderr);
     assert!(!result.status.success());
     for expected in [
         "missing: generated/pii/erasure-plan.json",
+        "missing: generated/i18n/flutter/app_en.arb",
         "stale: generated/i18n/messages.rs",
         "unexpected: generated/i18n/extra.txt",
     ] {
@@ -509,4 +511,38 @@ fn rejects_conflicting_and_escaping_paths_before_writing() {
         failure(run(root, &["generate"]), message);
         assert!(!root.join("generated").exists());
     }
+}
+
+#[test]
+fn resolves_release_destinations_relative_to_the_workspace() {
+    let directory = workspace();
+    let root = directory.path();
+    let child = root.join("nested");
+    fs::create_dir(&child).unwrap();
+    for name in ["oxicontract.toml", "messages.toml", "personal-data.toml"] {
+        fs::copy(root.join(name), child.join(name)).unwrap();
+    }
+    success(run(
+        &child,
+        &["bundle", "--source-commit", COMMIT, "--out", "../release"],
+    ));
+    success(run(root, &["verify-bundle", "--directory", "release"]));
+    success(run(
+        &child,
+        &["bundle", "--source-commit", COMMIT, "--out", "."],
+    ));
+    success(run(&child, &["verify-bundle", "--directory", "."]));
+    failure(
+        run(
+            &child,
+            &[
+                "bundle",
+                "--source-commit",
+                COMMIT,
+                "--out",
+                "generated/i18n/../i18n",
+            ],
+        ),
+        "overlaps contract paths",
+    );
 }

@@ -31,7 +31,7 @@ pub(crate) fn text(path: &Path, bytes: Vec<u8>) -> Result<String, Error> {
 pub(crate) fn toml<T: DeserializeOwned>(path: &Path, source: &str) -> Result<T, Error> {
     toml_edit::de::from_str(source).map_err(|source| Error::Toml {
         path: path.to_owned(),
-        source,
+        source: Box::new(source),
     })
 }
 

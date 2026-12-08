@@ -69,11 +69,16 @@ fn check_extra_files(root: &Path, expected: &BTreeSet<std::path::PathBuf>) -> Re
                 .map_err(|error| files::io_error(&path, error))?;
             if kind.is_dir() {
                 directories.push(path);
-            } else if !kind.is_file() || !expected.contains(path.strip_prefix(root).unwrap()) {
-                return Err(Error::Projection(format!(
-                    "unexpected consumer file: {}",
-                    path.display()
-                )));
+            } else {
+                let relative = path
+                    .strip_prefix(root)
+                    .map_err(|error| files::io_error(&path, std::io::Error::other(error)))?;
+                if !kind.is_file() || !expected.contains(relative) {
+                    return Err(Error::Projection(format!(
+                        "unexpected consumer file: {}",
+                        path.display()
+                    )));
+                }
             }
         }
     }
@@ -99,7 +104,11 @@ fn compare(artifact: &Path, expected: &[u8], consumer: &Path) -> Result<(), Erro
             if subset(&expected, &actual, &mut keys) {
                 return Ok(());
             }
-            format!("TOML value differs at {}", keys.join("."))
+            if keys.is_empty() {
+                "TOML values differ".into()
+            } else {
+                format!("TOML value differs at {}", keys.join("."))
+            }
         }
         (Some("json" | "arb"), _) | (_, Some("json" | "arb")) => {
             if parse_json(artifact, expected)? == parse_json(consumer, &actual)? {
@@ -128,6 +137,9 @@ fn parse_json(path: &Path, bytes: &[u8]) -> Result<Value, Error> {
 
 fn subset<'a>(expected: &'a Value, actual: &Value, keys: &mut Vec<&'a str>) -> bool {
     if let Value::Object(table) = expected {
+        if !actual.is_object() {
+            return false;
+        }
         return table.iter().all(|(name, value)| {
             keys.push(name);
             if actual
@@ -139,7 +151,7 @@ fn subset<'a>(expected: &'a Value, actual: &Value, keys: &mut Vec<&'a str>) -> b
             } else {
                 false
             }
-        }) && actual.is_object();
+        });
     }
     expected == actual
 }

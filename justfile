@@ -40,6 +40,12 @@ build:
 # Check the workspace, build docs, and verify each crate package is under 1 MiB.
 verify: check test build
     RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --locked --workspace --all-features --no-deps
-    cargo package --locked --workspace
-    for crate in oxii18n oxipii oxicontract; do archive=target/package/"$crate"-0.1.0.crate; bytes=$(wc -c < "$archive"); printf '%s %s bytes\n' "$archive" "$bytes"; (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done
+    # Cargo's staging registry requires the original source for unpublished workspace dependencies.
+    cargo_home=$(printenv CARGO_HOME || printf '%s/.cargo' "$HOME"); \
+        if grep -Eqs '^[[:space:]]*replace-with[[:space:]]*=' "$cargo_home/config" "$cargo_home/config.toml" .cargo/config .cargo/config.toml; then \
+            workspace=$PWD; scratch=$(mktemp -d /tmp/oxicontract-package.XXXXXX); trap 'rmdir -- "$scratch"' EXIT; \
+            if command -v rustup >/dev/null; then RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d ' ' -f 1); export RUSTUP_TOOLCHAIN; fi; \
+            cd "$scratch"; CARGO_HOME="$workspace/target/package-cargo" cargo package --locked --workspace --manifest-path "$workspace/Cargo.toml"; \
+        else cargo package --locked --workspace; fi
+    for crate in oxii18n oxipii oxicontract; do archives=(target/package/"$crate"-*.crate); (( ${#archives[@]} == 1 )) && [[ -f "${archives[0]}" ]] || { printf 'Expected one .crate archive for %s.\n' "$crate" >&2; exit 1; }; archive="${archives[0]}"; bytes=$(wc -c < "$archive"); printf '%s %s bytes\n' "$archive" "$bytes"; (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done
     cargo run --locked --release -p oxicontract --example throughput

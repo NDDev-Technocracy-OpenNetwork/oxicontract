@@ -31,17 +31,17 @@ pub enum Error {
         /// Document path.
         path: PathBuf,
         /// Parsing or decoding error.
-        source: toml_edit::de::Error,
+        source: Box<toml_edit::de::Error>,
     },
     /// JSON parsing or serialization failed.
     #[error(transparent)]
     Json(#[from] serde_json::Error),
     /// The message catalog compiler rejected an input.
     #[error(transparent)]
-    I18n(#[from] oxii18n::Error),
+    I18n(Box<oxii18n::Error>),
     /// The privacy contract compiler rejected an input.
     #[error(transparent)]
-    Pii(#[from] oxipii::Error),
+    Pii(Box<oxipii::Error>),
     /// Manifest settings or paths conflict.
     #[error("{0}")]
     Config(String),
@@ -67,4 +67,24 @@ pub enum Error {
     /// The release failed an integrity or format check.
     #[error("{0}")]
     Bundle(String),
+}
+
+impl From<oxii18n::Error> for Error {
+    fn from(source: oxii18n::Error) -> Self {
+        Self::I18n(Box::new(source))
+    }
+}
+
+impl From<oxipii::Error> for Error {
+    fn from(source: oxipii::Error) -> Self {
+        Self::Pii(Box::new(source))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn error_size_stays_below_the_large_error_threshold() {
+        assert!(std::mem::size_of::<super::Error>() < 128);
+    }
 }

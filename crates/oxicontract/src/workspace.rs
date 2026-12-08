@@ -138,11 +138,14 @@ impl Workspace {
                 ("stale", report.stale),
                 ("unexpected", report.unexpected),
             ] {
-                differences.extend(
-                    paths
-                        .iter()
-                        .map(|path| format!("{kind}: {directory}/{}", path.display())),
-                );
+                for path in paths {
+                    let relative = path
+                        .components()
+                        .map(|component| component.as_os_str().to_string_lossy())
+                        .collect::<Vec<_>>()
+                        .join("/");
+                    differences.push(format!("{kind}: {directory}/{relative}"));
+                }
             }
         }
         for (name, expected) in &self.artifacts {
@@ -284,6 +287,13 @@ impl Workspace {
     }
 
     pub(crate) fn check_bundle_destination(&self, directory: &str) -> Result<(), Error> {
+        let release_files = crate::bundle::RELEASE_FILES.map(|file| {
+            if directory.is_empty() {
+                file.to_owned()
+            } else {
+                format!("{directory}/{file}")
+            }
+        });
         if self
             .managed_dirs
             .iter()
@@ -292,11 +302,7 @@ impl Workspace {
                 .sources
                 .keys()
                 .chain(self.artifacts.keys())
-                .any(|name| {
-                    crate::bundle::RELEASE_FILES
-                        .iter()
-                        .any(|file| overlaps(name, &format!("{directory}/{file}")))
-                })
+                .any(|name| release_files.iter().any(|file| overlaps(name, file)))
         {
             return Err(Error::Config(format!(
                 "release directory {directory:?} overlaps contract paths"

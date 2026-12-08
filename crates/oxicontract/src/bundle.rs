@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     io::{self, Read as _},
-    path::Path,
+    path::{Component, Path, PathBuf},
     process::{Command, Output},
 };
 
@@ -47,12 +47,7 @@ impl Workspace {
         allow_dirty: bool,
     ) -> Result<Release, Error> {
         let destination = output.unwrap_or_else(|| Path::new(&self.bundle_dir));
-        let directory = self.root.join(destination);
-        if let Ok(relative) = directory.strip_prefix(&self.root) {
-            let name = files::posix(relative)?;
-            self.check_bundle_destination(&name)?;
-            files::check_ancestors(&self.root, &relative.join(CHECKSUMS))?;
-        }
+        let directory = release_directory(self, destination)?;
         let source_commit = resolve_commit(self, source_commit, allow_dirty)?;
         let mut archive = tar::Builder::new(
             GzBuilder::new()
@@ -137,6 +132,38 @@ pub fn verify_bundle(
     }
     verify_archive(&archive, &release.members)?;
     Ok(release)
+}
+
+fn release_directory(workspace: &Workspace, destination: &Path) -> Result<PathBuf, Error> {
+    let mut resolved = if destination.is_absolute() {
+        PathBuf::new()
+    } else {
+        workspace.root.clone()
+    };
+    for component in destination.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if let Ok(relative) = resolved.strip_prefix(&workspace.root) {
+                    files::check_ancestors(&workspace.root, &relative.join(CHECKSUMS))?;
+                }
+                resolved.pop();
+            }
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => {
+                resolved.push(component);
+            }
+        }
+    }
+    if let Ok(relative) = resolved.strip_prefix(&workspace.root) {
+        let name = if relative.as_os_str().is_empty() {
+            String::new()
+        } else {
+            files::posix(relative)?
+        };
+        workspace.check_bundle_destination(&name)?;
+        files::check_ancestors(&workspace.root, &relative.join(CHECKSUMS))?;
+    }
+    Ok(resolved)
 }
 
 fn member_header(name: &str, size: u64) -> io::Result<tar::Header> {
