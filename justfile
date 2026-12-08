@@ -26,6 +26,9 @@ fix:
 
 # Lint and run unit, integration, and documentation tests.
 test:
+    cargo clippy --locked --workspace --no-default-features --all-targets -- -D warnings
+    cargo nextest run --locked --workspace --no-default-features
+    cargo test --locked --workspace --no-default-features --doc
     cargo clippy --locked --workspace --all-features --all-targets -- -D warnings
     cargo nextest run --locked --workspace --all-features
     cargo test --locked --workspace --all-features --doc
@@ -38,4 +41,4 @@ build:
 verify: check test build
     RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --locked --workspace --all-features --no-deps
     cargo package --locked --workspace
-    shopt -s nullglob; archives=(target/package/*.crate); (( ${#archives[@]} > 0 )) || { printf 'No crate packages found.\n' >&2; exit 1; }; for archive in "${archives[@]}"; do bytes=$(wc -c < "$archive"); (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done
+    for crate in oxii18n oxipii; do archives=(target/package/"$crate"-*.crate); for archive in "${archives[@]}"; do bytes=$(wc -c < "$archive"); printf '%s %s bytes\n' "$archive" "$bytes"; (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done; done

@@ -1,0 +1,38 @@
+[package]
+name = "oxipii"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Compile declarative privacy contracts into erasure plans, export manifests and redaction rules. Built by NDDev (https://nddev.ai)."
+readme = "README.md"
+keywords = ["privacy", "pii", "redaction", "gdpr", "erasure"]
+categories = ["compilers", "text-processing"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = []
+tracing = ["dep:tracing", "dep:tracing-subscriber"]
+
+[dependencies]
+regex.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+tracing = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, optional = true }
+
+[dev-dependencies]
+jsonschema.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
