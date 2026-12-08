@@ -332,8 +332,8 @@ proptest! {
 #[test]
 fn readme_contract_compiles() {
     let example = include_str!("../README.md")
-        .split_once("```toml\n")
-        .and_then(|(_, rest)| rest.split_once("\n```"))
+        .split_once("```toml")
+        .and_then(|(_, rest)| rest.split_once("```"))
         .map(|(source, _)| source)
         .unwrap();
     let contract = PersonalDataContract::from_toml(example).unwrap();
