@@ -34,8 +34,8 @@ test:
 build:
     cargo build --locked --release --workspace --all-features
 
-# Check the workspace, build docs, and verify the crate package is under 1 MiB.
+# Check the workspace, build docs, and verify each crate package is under 1 MiB.
 verify: check test build
     RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --locked --workspace --all-features --no-deps
     cargo package --locked --workspace
-    test "$(wc -c < target/package/oxii18n-0.1.0.crate)" -lt 1048576
+    shopt -s nullglob; archives=(target/package/*.crate); (( ${#archives[@]} > 0 )) || { printf 'No crate packages found.\n' >&2; exit 1; }; for archive in "${archives[@]}"; do bytes=$(wc -c < "$archive"); (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done
