@@ -1,0 +1,52 @@
+schema_version = 1
+default_locale = "en"
+locales = ["en", "de", "ru", "ar", "zh", "zh-Hans"]
+
+[locale_meta.ar]
+direction = "rtl"
+label = "العربية"
+
+[surfaces.web]
+include_keys = ["common.save"]
+include_prefixes = ["cart."]
+
+[[messages]]
+key = "common.save"
+en = "Save '{draft}'"
+de = "Speichern"
+ru = "Сохранить"
+ar = "حفظ"
+zh = "保存"
+zh-Hans = "保存"
+
+[[messages]]
+key = "cart-summary"
+description = "Date, amount, and count shown after checkout"
+
+[messages.translations]
+en = "{count, plural, one {{state, select, paid {# item} other {# item pending}}} other {# items}}: {amount, number, integer}, {day, date, medium}, {clock, time, short}"
+de = "{count, plural, one {{state, select, paid {# Stück} other {# Stück offen}}} other {# Stück}}: {amount, number, integer}, {day, date, medium}, {clock, time, short}"
+ru = "{count, plural, one {{state, select, paid {# товар} other {# товар ожидается}}} other {# товаров}}: {amount, number, integer}, {day, date, medium}, {clock, time, short}"
+ar = "{count, plural, one {{state, select, paid {# عنصر} other {# عنصر معلق}}} other {# عناصر}}: {amount, number, integer}, {day, date, medium}, {clock, time, short}"
+zh = "{count, plural, one {{state, select, paid {# 件} other {# 件待定}}} other {# 件}}: {amount, number, integer}, {day, date, medium}, {clock, time, short}"
+zh-Hans = "{count, plural, one {{state, select, paid {# 件} other {# 件待定}}} other {# 件}}: {amount, number, integer}, {day, date, medium}, {clock, time, short}"
+
+[[messages]]
+key = "cart.notice"
+[messages.translations]
+en = "{customer}, <strong>thank you</strong>."
+de = "{customer}, <strong>vielen Dank</strong>."
+ru = "{customer}, <strong>спасибо</strong>."
+ar = "{customer}، <strong>شكرًا</strong>."
+zh = "{customer}，<strong>谢谢</strong>。"
+zh-Hans = "{customer}，<strong>谢谢</strong>。"
+
+[[messages]]
+key = "staff.edit"
+[messages.translations]
+en = "Edit"
+de = "Bearbeiten"
+ru = "Изменить"
+ar = "تحرير"
+zh = "编辑"
+zh-Hans = "编辑"

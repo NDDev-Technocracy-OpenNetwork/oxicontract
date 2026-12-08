@@ -41,4 +41,5 @@ build:
 verify: check test build
     RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --locked --workspace --all-features --no-deps
     cargo package --locked --workspace
-    for crate in oxii18n oxipii; do archives=(target/package/"$crate"-*.crate); for archive in "${archives[@]}"; do bytes=$(wc -c < "$archive"); printf '%s %s bytes\n' "$archive" "$bytes"; (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done; done
+    for crate in oxii18n oxipii oxicontract; do archive=target/package/"$crate"-0.1.0.crate; bytes=$(wc -c < "$archive"); printf '%s %s bytes\n' "$archive" "$bytes"; (( bytes < 1048576 )) || { printf '%s must be smaller than 1 MiB.\n' "$archive" >&2; exit 1; }; done
+    cargo run --locked --release -p oxicontract --example throughput

@@ -1,0 +1,144 @@
+schema_version = 1
+jurisdiction = "EU"
+legal_framework = "GDPR"
+residency = "EU"
+
+[policy]
+minors_age_threshold = 16
+prohibit_minors_telemetry = true
+prohibit_personal_telemetry = true
+
+[retention]
+soft_delete_restore_window_days = 30
+erasure_journal_min_days = 365
+windows = { archives = 90 }
+
+[[stores]]
+id = "database"
+kind = "relational"
+allowed_schemas = ["public"]
+
+[[stores]]
+id = "attachments"
+kind = "object_store"
+object_key_column_suffix = "_object_key"
+
+[subject_kinds.user]
+placeholder = "former_user"
+own_identifier_param = "user_id"
+parameters = [
+    { name = "user_id", description = "ID of the requesting user" },
+    { name = "tenant_id", description = "Organization holding the record" },
+]
+
+[repoint_targets.former_account]
+placeholder = "former_user"
+replaced_parameter = "user_id"
+
+[erasure_actions.expire_snapshot]
+removes_rows = true
+object_store_only = false
+
+[relations]
+foreign_keys = [{ child = "public.orders", parent = "public.users" }]
+distinct_column_pairs = [
+    { table = "public.identities", first_column = "user_id", second_column = "owner_id" },
+]
+pseudonym_references = [{ table = "public.identities", link_column = "owner_id" }]
+
+[telemetry_boundary]
+forbidden_key_tokens = ["Email", "token", "user_id", "owner_id", "email"]
+forbidden_subject_keys = ["User"]
+allowed_key_overrides = ["token_count"]
+identifier_heuristic = { email = true, e164_phone = true }
+
+[[telemetry_boundary.value_families]]
+id = "bearer"
+pattern = '(?i)\bBearer[ \t]+[A-Za-z0-9._~+/=-]+'
+replacement = "Bearer <redacted>"
+
+[[telemetry_boundary.value_families]]
+id = "jwt"
+pattern = '\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b'
+replacement = "<jwt>"
+
+[[telemetry_boundary.value_families]]
+id = "email"
+pattern = '(?i)\b[a-z0-9.+_-]+@[a-z0-9.-]+\.[a-z]{2,}\b'
+replacement = "<email>"
+
+[[telemetry_boundary.value_families]]
+id = "phone"
+pattern = '\+[1-9][0-9]{7,14}\b'
+replacement = "<phone>"
+
+[[fields]]
+id = "attachments"
+store = "attachments"
+table = "public.users"
+columns = ["avatar_object_key"]
+match = { user = "user_id = $user_id" }
+pii_class = "profile"
+legal_basis = "contract"
+residency = "EU"
+retention_days = 0
+erasure_action = "delete_objects"
+export_policy = "download"
+telemetry_action = "prohibit"
+
+[[fields]]
+id = "orders"
+store = "database"
+table = "public.orders"
+columns = ["user_id", "order_id"]
+match = { user = "user_id = $user_id AND tenant_id = $tenant_id" }
+pii_class = "transaction"
+legal_basis = "contract"
+residency = "EU"
+retention_days = 0
+erasure_action = "delete_row"
+export_policy = "include"
+telemetry_action = "redact"
+
+[[fields]]
+id = "users"
+store = "database"
+table = "public.users"
+columns = ["user_id"]
+match = { user = "user_id = $user_id" }
+pii_class = "identity"
+legal_basis = "contract"
+residency = "EU"
+retention_days = 0
+erasure_action = "delete_row"
+export_policy = "include"
+telemetry_action = "prohibit"
+
+[[fields]]
+id = "identities"
+store = "database"
+table = "public.identities"
+columns = ["user_id", "owner_id", "public_id"]
+match = { user = "user_id = $user_id" }
+repoint = { user_id = "former_account" }
+pii_class = "identity"
+legal_basis = "contract"
+residency = "EU"
+retention_days = 0
+erasure_action = "replace_with_placeholder"
+export_policy = "include"
+telemetry_action = "pseudonymize"
+pseudonym_column = "public_id"
+
+[[fields]]
+id = "snapshots"
+store = "database"
+table = "public.snapshots"
+columns = ["snapshot_id"]
+pii_class = "backup"
+legal_basis = "legitimate_interest"
+residency = "EU"
+retention_days = 90
+erasure_action = "expire_snapshot"
+export_policy = "exclude"
+telemetry_action = "prohibit"
